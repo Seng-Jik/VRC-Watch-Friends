@@ -687,31 +687,34 @@ class UiPrefs(ctx: Context) {
     }
 }
 
-/** auth cookie 的落盘：优先 SharedPreferences，其次 `Download/vrc-auth.txt`（adb push 用）。 */
+/** auth + twoFactorAuth cookie 的落盘：优先 SharedPreferences，其次 `Download/vrc-auth.txt`（adb push 用）。 */
 object SessionStore {
     private const val PREFS = "vrc"
     private const val KEY_AUTH = "auth"
+    private const val KEY_TWO_FACTOR = "twoFactorAuth"
 
     fun load(ctx: Context): VrcSession {
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val saved = prefs.getString(KEY_AUTH, null)
         val session = VrcSession()
-        if (!saved.isNullOrBlank()) {
-            session.authCookie = saved
-            return session
-        }
-        val fromFile = readPushedCookie(ctx)
-        if (fromFile != null) {
-            session.authCookie = fromFile
-            prefs.edit().putString(KEY_AUTH, fromFile).apply()
+        session.authCookie = prefs.getString(KEY_AUTH, null)?.takeIf { it.isNotBlank() }
+        session.twoFactorCookie = prefs.getString(KEY_TWO_FACTOR, null)?.takeIf { it.isNotBlank() }
+        if (!session.isLoggedIn) {
+            val fromFile = readPushedCookie(ctx)
+            if (fromFile != null) {
+                session.authCookie = fromFile
+                prefs.edit().putString(KEY_AUTH, fromFile).apply()
+            }
         }
         return session
     }
 
     fun save(ctx: Context, session: VrcSession) {
-        session.authCookie?.let {
-            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_AUTH, it).apply()
-        }
+        val edit = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        val auth = session.authCookie
+        val twoFactor = session.twoFactorCookie
+        if (auth.isNullOrBlank()) edit.remove(KEY_AUTH) else edit.putString(KEY_AUTH, auth)
+        if (twoFactor.isNullOrBlank()) edit.remove(KEY_TWO_FACTOR) else edit.putString(KEY_TWO_FACTOR, twoFactor)
+        edit.apply()
     }
 
     private fun readPushedCookie(ctx: Context): String? {

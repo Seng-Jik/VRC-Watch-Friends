@@ -103,10 +103,10 @@ class AuthController(
         }
     }
 
-    /** 运行中遇到 401：清 cookie，尝试自动重登，必要时回到验证码页。 */
+    /** 运行中遇到 401：只清过期的 auth，保留长期 twoFactorAuth cookie，尝试自动重登。 */
     fun onUnauthorized(): State {
         session.authCookie = null
-        session.twoFactorCookie = null
+        // twoFactorAuth 是免验证码重登的凭据，不能跟着 auth 一起清；只有 logout 才清它
         val saved = creds.load() ?: return State.NeedLogin
         val state = login(saved.username, saved.password)
         return if (state is State.Error) State.NeedLogin else state

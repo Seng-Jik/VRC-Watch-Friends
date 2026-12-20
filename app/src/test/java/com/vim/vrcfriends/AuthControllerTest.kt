@@ -180,6 +180,16 @@ class AuthControllerTest {
     }
 
     @Test
+    fun unauthorizedKeepsTwoFactorCookieForSilentRelogin() {
+        val t = FakeTransport()
+        t.on("GET", "/api/1/auth/user", authed = true) { VrcResponse(200, userJson) }
+        val s = VrcSession("stale")
+        s.twoFactorCookie = "tf-cookie"
+        assertEquals(AuthController.State.Ready, controller(t, s, MemCreds("me", "pw")).onUnauthorized())
+        assertEquals("tf-cookie", s.twoFactorCookie)
+    }
+
+    @Test
     fun parseTwoFactorReadsBothShapes() {
         assertEquals(listOf("emailOtp"), VrcAuth.parseTwoFactor(emailOtpJson))
         assertEquals(listOf("totp", "otp"), VrcAuth.parseTwoFactor(totpJson))
